@@ -1,0 +1,32 @@
+# Environment variables & secrets
+.env
+.env.local
+*.env
+
+# Operating System files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+
+# Backend (Maven & Java)
+backend/target/
+backend/.flattened-pom.xml
+backend/*.log
+
+# Frontend (Node & Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.eslintcache
+frontend/*.tsbuildinfo
+
+# Database & Docker volume data
+postgres_data/
