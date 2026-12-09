@@ -111,6 +111,102 @@ class RolloverEngineTest {
     }
 
     @Test
+    void midPeriodExpenseLowersAllowanceOnlyFromThatDayForward() {
+        // 10000 - 3000 - 1000 = 6000 over 5 days -> 1200/day initially.
+        // Adding a 900 period expense on day 3 (3 days remaining: days 3, 4, 5) cuts 300/day
+        // from day 3 onward, leaving days 1 and 2 untouched.
+        BudgetPeriod period =
+                new BudgetPeriod(
+                        day(1),
+                        day(5),
+                        bd("10000"),
+                        bd("3000"),
+                        bd("1000"),
+                        List.of(new PeriodExpense(day(3), bd("900"))));
+
+        PeriodResult result = RolloverEngine.calculate(period, List.of(spend(1, "200")));
+
+        assertThat(result.days().get(0).allowance()).isEqualByComparingTo("1200");
+        assertThat(result.days().get(1).allowance()).isEqualByComparingTo("1200");
+        assertThat(result.days().get(2).allowance()).isEqualByComparingTo("900");
+        assertThat(result.days().get(3).allowance()).isEqualByComparingTo("900");
+        assertThat(result.days().get(4).allowance()).isEqualByComparingTo("900");
+        assertThat(result.dailyAllowance()).isEqualByComparingTo("900");
+        assertThat(balances(result))
+                .usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(bd("1000"), bd("2200"), bd("3100"), bd("4000"), bd("4900"));
+        assertThat(result.spendable()).isEqualByComparingTo("5100");
+        assertThat(result.remaining()).isEqualByComparingTo("4900");
+    }
+
+    @Test
+    void periodExpenseBeforeFirstDayAppliesToAllBudgetDays() {
+        // Early shopping 2 days before firstDay reduces every budget day equally.
+        BudgetPeriod period =
+                new BudgetPeriod(
+                        day(1),
+                        day(5),
+                        bd("10000"),
+                        bd("3000"),
+                        bd("1000"),
+                        List.of(new PeriodExpense(day(1).minusDays(2), bd("1500"))));
+
+        PeriodResult result = RolloverEngine.calculate(period, List.of());
+
+        assertThat(result.days())
+                .allSatisfy(d -> assertThat(d.allowance()).isEqualByComparingTo("900"));
+        assertThat(balances(result))
+                .usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(bd("900"), bd("1800"), bd("2700"), bd("3600"), bd("4500"));
+    }
+
+    @Test
+    void multiplePeriodExpensesOnDifferentDatesStackFromEachDateForward() {
+        // 6000 over 5 days = 1200/day.
+        // Day 1: 500 over 5 days -> -100/day (allowance 1100 on days 1..5).
+        // Day 4: 400 over 2 days -> -200/day (allowance 900 on days 4..5).
+        BudgetPeriod period =
+                new BudgetPeriod(
+                        day(1),
+                        day(5),
+                        bd("10000"),
+                        bd("3000"),
+                        bd("1000"),
+                        List.of(
+                                new PeriodExpense(day(1), bd("500")),
+                                new PeriodExpense(day(4), bd("400"))));
+
+        PeriodResult result = RolloverEngine.calculate(period, List.of());
+
+        List<BigDecimal> allowances =
+                result.days().stream().map(d -> Money.round(d.allowance())).toList();
+        assertThat(allowances)
+                .usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(bd("1100"), bd("1100"), bd("1100"), bd("900"), bd("900"));
+        assertThat(Money.round(result.days().get(4).balance())).isEqualByComparingTo("5100");
+        assertThat(result.remaining()).isEqualByComparingTo("5100");
+    }
+
+    @Test
+    void periodExpenseAfterLastDayOrNegativeAmountIsRejected() {
+        assertThatThrownBy(
+                        () ->
+                                new BudgetPeriod(
+                                        day(1),
+                                        day(5),
+                                        bd("1000"),
+                                        bd("0"),
+                                        bd("0"),
+                                        List.of(new PeriodExpense(day(6), bd("100")))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("after lastDay");
+
+        assertThatThrownBy(() -> new PeriodExpense(day(1), bd("-10")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("amount");
+    }
+
+    @Test
     void allowanceThatDoesNotDivideEvenlyStillEndsOnTheRemainingBudget() {
         BudgetPeriod sevenDays =
                 new BudgetPeriod(day(1), day(7), bd("1000"), bd("0"), bd("0"), bd("0"));

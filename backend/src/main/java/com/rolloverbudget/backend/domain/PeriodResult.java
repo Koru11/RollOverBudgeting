@@ -9,7 +9,8 @@ import java.util.Optional;
  * Everything the engine works out for a period.
  *
  * @param spendable money available for daily life across the whole period
- * @param dailyAllowance what each budget day receives
+ * @param dailyAllowance the daily allowance in effect by the end of the period (equals {@code
+ *     spendable / dayCount} when all period expenses occur on or before {@code firstDay})
  * @param days one result per budget day, in date order
  * @param totalSpent all daily spending recorded in the period
  * @param remaining spendable minus totalSpent: what is left of the whole budget
@@ -25,7 +26,7 @@ public record PeriodResult(
         days = List.copyOf(days);
     }
 
-    /** True when planned costs already exceed income, so the allowance is below zero. */
+    /** True when planned costs already exceed income, so total spendable money is below zero. */
     public boolean isOverCommitted() {
         return spendable.signum() < 0;
     }
