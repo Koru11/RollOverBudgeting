@@ -8,121 +8,54 @@ on:
 
 jobs:
   backend-ci:
-    name: backend-ci
+    name: Backend Build & Test (Spring Boot)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check for backend skeleton
-        id: check-backend
-        run: |
-          if [ -f "backend/pom.xml" ]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Backend skeleton found."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Backend CI::backend/pom.xml not found. Skipping build and test until backend skeleton is bootstrapped."
-          fi
-
-      - name: Check for Maven Wrapper
-        if: steps.check-backend.outputs.exists == 'true'
-        id: check-mvnw
-        run: |
-          if [ -f "backend/mvnw" ]; then
-            echo "mvnw_exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "mvnw_exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Set up JDK 25
-        if: steps.check-backend.outputs.exists == 'true'
         uses: actions/setup-java@v4
         with:
           java-version: '25'
           distribution: 'temurin'
           cache: maven
-          cache-dependency-path: backend/pom.xml
 
       - name: Grant execute permission for mvnw
-        if: steps.check-backend.outputs.exists == 'true' && steps.check-mvnw.outputs.mvnw_exists == 'true'
         run: chmod +x backend/mvnw
 
-      - name: Build and Test with Maven Wrapper
-        if: steps.check-backend.outputs.exists == 'true' && steps.check-mvnw.outputs.mvnw_exists == 'true'
+      - name: Build and Test with Maven
         working-directory: backend
         run: ./mvnw clean test
 
-      - name: Build and Test with Maven (fallback)
-        if: steps.check-backend.outputs.exists == 'true' && steps.check-mvnw.outputs.mvnw_exists != 'true'
-        working-directory: backend
-        run: mvn clean test
-
   frontend-ci:
-    name: frontend-ci
+    name: Frontend Lint, Test & Build (React + Vite)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check for frontend skeleton
-        id: check-frontend
-        run: |
-          if [ -f "frontend/package.json" ]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Frontend skeleton found."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Frontend CI::frontend/package.json not found. Skipping lint, test, and build until frontend skeleton is bootstrapped."
-          fi
-
-      - name: Check for package-lock.json
-        if: steps.check-frontend.outputs.exists == 'true'
-        id: check-lock
-        run: |
-          if [ -f "frontend/package-lock.json" ]; then
-            echo "lock_exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "lock_exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Set up Node.js 24 (with cache)
-        if: steps.check-frontend.outputs.exists == 'true' && steps.check-lock.outputs.lock_exists == 'true'
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Set up Node.js 24 (without cache)
-        if: steps.check-frontend.outputs.exists == 'true' && steps.check-lock.outputs.lock_exists != 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: Install dependencies (npm ci)
-        if: steps.check-frontend.outputs.exists == 'true' && steps.check-lock.outputs.lock_exists == 'true'
+      - name: Install dependencies
         working-directory: frontend
         run: npm ci
 
-      - name: Install dependencies (npm install fallback)
-        if: steps.check-frontend.outputs.exists == 'true' && steps.check-lock.outputs.lock_exists != 'true'
-        working-directory: frontend
-        run: npm install
-
       - name: Run ESLint
-        if: steps.check-frontend.outputs.exists == 'true'
         working-directory: frontend
-        run: npm run lint --if-present
+        run: npm run lint
 
       - name: Run Vitest unit tests
-        if: steps.check-frontend.outputs.exists == 'true'
         working-directory: frontend
-        run: npm run test:run --if-present
+        run: npm run test:run
 
       - name: Build production bundle
-        if: steps.check-frontend.outputs.exists == 'true'
         working-directory: frontend
-        run: npm run build --if-present
+        run: npm run build
